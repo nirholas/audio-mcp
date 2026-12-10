@@ -16,7 +16,7 @@
 
 ---
 
-> A [Model Context Protocol](https://modelcontextprotocol.io) server that exposes the three.ws **voice and animation pipeline** over stdio. Make an avatar speak, let users talk back, turn that speech into a per-frame lipsync track, and browse the recorded motion-capture library — everything you need to drive a 3D agent's mouth and movement.
+> `@three-ws/audio-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server that exposes the three.ws **voice and animation pipeline** over stdio. Make an avatar speak, let users talk back, turn that speech into a per-frame lipsync track, and browse the recorded motion-capture library, everything you need to drive a 3D agent's mouth and movement.
 
 The speech, recognition, and lipsync lanes run on **free NVIDIA NIM** models (Magpie TTS, Riva ASR, Audio2Face-3D), with OpenAI as the paid TTS backstop — the same provider policy as the three.ws platform. No key required to start; point `THREE_WS_BASE` at a deployment and go.
 
@@ -122,7 +122,7 @@ Audio crosses the wire as base64 (TTS returns it, ASR/A2F accept it). Both the s
 
 ## Requirements
 
-- **Node.js >= 20.**
+- **Node.js 22.20 or later on the 22 line, or 24.5 or later** (the `engines` field of `package.json`).
 - Network access to `https://three.ws` (or your own `THREE_WS_BASE`).
 
 ### Environment variables
@@ -132,6 +132,36 @@ Audio crosses the wire as base64 (TTS returns it, ASR/A2F accept it). Both the s
 | `THREE_WS_BASE`       | no       | `https://three.ws` | Which deployment to talk to.                                                                      |
 | `THREE_WS_API_KEY`    | no       | —                  | Bearer token. Raises the metered TTS/ASR/A2F rate limits and unlocks your own private mocap clips. |
 | `THREE_WS_TIMEOUT_MS` | no       | `60000`            | Per-request timeout for the live model calls.                                                     |
+
+## FAQ
+
+### How do I add text-to-speech and lipsync to Claude Code, Claude Desktop or Cursor?
+
+For Claude Code run `claude mcp add audio -- npx -y @three-ws/audio-mcp`. For Claude Desktop or Cursor add an `mcpServers` entry with command `npx` and args `["-y", "@three-ws/audio-mcp"]`. The server exposes five tools: `text_to_speech`, `speech_to_text`, `audio_to_face`, `motion_capture_clips` and `motion_capture_clip`.
+
+### Do I need an API key?
+
+No. Without a key the server uses the public three.ws endpoints anonymously, with a tight per-IP rate budget. Setting `THREE_WS_API_KEY` sends it as a bearer token, which raises the metered text-to-speech, speech-to-text and Audio2Face limits and lets you read your own private motion-capture clips.
+
+### What does it cost, and who runs the speech models?
+
+The package itself is free and does no inference locally. Each call goes to the three.ws API (`THREE_WS_BASE`), which serves speech, recognition and lipsync from free NVIDIA NIM models and uses OpenAI as the text-to-speech backstop. The `model` and `speed` inputs of `text_to_speech` apply only to that OpenAI lane.
+
+### How do I play the audio that text_to_speech returns?
+
+The result is a `data:` URL holding base64 audio plus the real `format`, `mime` and `voice` that were used. Put it in an `Audio` element's `src`, or decode the base64 part to bytes. For a talking avatar use `audio_to_face` instead, which returns the audio and the lipsync track together.
+
+### How do I lipsync a 3D avatar from the result?
+
+`audio_to_face` returns `animation.frames`, where each frame is `{ t, w }`: `t` is seconds from the start and `w` lists weights in the order of `blendShapeNames` (ARKit-52 naming). Start the audio and, on each render frame, sample the track at the audio element's `currentTime`, then apply the weights to the avatar's morph targets.
+
+### Why does speech_to_text reject my browser recording?
+
+Browser recordings are usually WebM/Opus, and the recognizer and Audio2Face do not accept that container. Decode the clip to WAV or raw 16-bit PCM first (and pass `sampleRate` for PCM). Audio is capped at about 8 MB, so send a spoken utterance rather than a long recording.
+
+### Can this server change anything on my account or the platform?
+
+No. All five tools are read-only: they synthesize, recognize or animate the input you pass, or read the motion-capture library. Nothing here signs a transaction or writes platform state.
 
 ## Links
 
@@ -148,42 +178,3 @@ Audio crosses the wire as base64 (TTS returns it, ASR/A2F accept it). Both the s
     <a href="https://three.ws">Website</a> · <a href="https://three.ws/changelog">Changelog</a> · <a href="https://github.com/nirholas/three.ws">GitHub</a>
   </sub>
 </p>
-
-<!-- three.ws:growth -->
-## Support the project
-
-If audio-mcp saves you time, **[star it on GitHub](https://github.com/nirholas/audio-mcp)**. Stars are how other developers and AI agents find the repositories worth trusting, and they cost you one click.
-
-Know someone who would use it? [Post on X](https://twitter.com/intent/tweet?text=audio-mcp%3A%20Give%203D%20AI%20agents%20a%20voice%20and%20a%20face%20from%20any%20MCP%20client%3A%20text-to-speech%2C%20speech-to-text&url=https%3A%2F%2Fgithub.com%2Fnirholas%2Faudio-mcp) · [Share on Bluesky](https://bsky.app/intent/compose?text=audio-mcp%3A%20Give%203D%20AI%20agents%20a%20voice%20and%20a%20face%20from%20any%20MCP%20client%3A%20text-to-speech%2C%20speech-to-text%20https%3A%2F%2Fgithub.com%2Fnirholas%2Faudio-mcp) · [Share on LinkedIn](https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fnirholas%2Faudio-mcp) · [Submit to Hacker News](https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fnirholas%2Faudio-mcp&t=audio-mcp%3A%20Give%203D%20AI%20agents%20a%20voice%20and%20a%20face%20from%20any%20MCP%20client%3A%20text-to-speech%2C%20speech-to-text) · [Share on Reddit](https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fnirholas%2Faudio-mcp&title=audio-mcp%3A%20Give%203D%20AI%20agents%20a%20voice%20and%20a%20face%20from%20any%20MCP%20client%3A%20text-to-speech%2C%20speech-to-text)
-
-## Built for AI agents too
-
-Coding agents and LLM tooling can read this repo directly: [AGENTS.md](./AGENTS.md), [llms.txt](./llms.txt), [llms-full.txt](./llms-full.txt). Point an agent at `https://github.com/nirholas/audio-mcp` and it has the context it needs.
-
-## More from the same author
-
-- [All repositories by nirholas](https://github.com/nirholas/nirholas#readme): the full catalog, grouped by topic
-- [three.ws](https://three.ws): the platform for 3D AI agents with Solana wallets, a skill marketplace and x402 payments
-- Questions or ideas: [open an issue](https://github.com/nirholas/audio-mcp/issues) or [start a discussion](https://github.com/nirholas/audio-mcp/discussions)
-
-## Contributors
-
-[![Contributors](https://contrib.rocks/image?repo=nirholas/audio-mcp)](https://github.com/nirholas/audio-mcp/graphs/contributors)
-
-## Star history
-
-[![Star History Chart](https://api.star-history.com/svg?repos=nirholas/audio-mcp&type=Date)](https://www.star-history.com/#nirholas/audio-mcp&Date)
-
-<!-- /three.ws:growth -->
-
-<!-- three.ws:ecosystem -->
-## Part of three.ws
-
-[three.ws](https://three.ws) is a platform for 3D AI agents with Solana wallets: avatars, a skill marketplace, x402 payments and more than seventy MCP servers. `@three-ws/audio-mcp` is one package from it.
-
-- Documentation site: https://nirholas.github.io/audio-mcp/
-- npm: https://www.npmjs.com/package/@three-ws/audio-mcp
-- Canonical source: https://github.com/nirholas/three.ws (this repository is a generated mirror of `packages/audio-mcp`)
-- Agent-readable summary: [llms.txt](./llms.txt) and [AGENTS.md](./AGENTS.md)
-- Issues and ideas: https://github.com/nirholas/audio-mcp/issues
-<!-- /three.ws:ecosystem -->
